@@ -10,6 +10,8 @@ lint annotations may differ. Changes should be rolled out with the same tests.
 - Tracked `.claude/settings.local.json` files are rejected at every nesting depth,
   even when empty or symlinks. The repository ignore rule helps prevent ordinary
   additions; the guard also catches force-added files.
+- Tracked `.claude` path entries are rejected so symlinks or submodules cannot
+  redirect settings lookup to files whose lexical paths evade the guard.
 - Shared `.claude/settings.json` files and the root `settings.json` template are
   checked for known credential formats, private keys, credential-valued JSON keys,
   URLs containing passwords, and common command-line passwords/auth headers.
