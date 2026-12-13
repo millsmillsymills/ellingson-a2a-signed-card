@@ -142,6 +142,7 @@ class DetectorTests(unittest.TestCase):
     def test_target_paths(self) -> None:
         """Verify target paths."""
         for prefix in ["", "nested/", "two/levels/"]:
+            self.assertEqual(guard.target_kind(prefix + ".claude"), "directory")
             self.assertEqual(guard.target_kind(prefix + ".claude/settings.local.json"), "local")
             self.assertEqual(guard.target_kind(prefix + ".claude/settings.json"), "shared")
         self.assertEqual(guard.target_kind("settings.json"), "shared")
@@ -258,6 +259,23 @@ class GitIntegrationTests(unittest.TestCase):
         path.symlink_to("../../outside.json")
         self.git("add", ".claude/settings.json")
         self.assertEqual(self.run_guard().returncode, 1)
+
+    def test_symlinked_claude_directory_fails_without_following_target(self) -> None:
+        """Verify a .claude directory symlink cannot hide local settings."""
+        self.write("config/settings.local.json", json.dumps({"env": {"API_KEY": FAKE}}))
+        (self.root / ".claude").symlink_to("config", target_is_directory=True)
+        self.git("add", ".claude", "config/settings.local.json")
+        self.assertEqual(self.run_guard("--staged").returncode, 1)
+
+    def test_removed_claude_directory_symlink_still_fails_history(self) -> None:
+        """Verify historical .claude directory symlinks remain detectable."""
+        self.write("config/settings.local.json", json.dumps({"env": {"API_KEY": FAKE}}))
+        (self.root / ".claude").symlink_to("config", target_is_directory=True)
+        self.git("add", ".claude", "config/settings.local.json")
+        self.commit()
+        self.git("rm", ".claude")
+        head = self.commit()
+        self.assertEqual(self.run_guard("--head", head, "--base", self.base).returncode, 1)
 
     def test_add_then_delete_local_file_still_fails_history(self) -> None:
         """Verify add then delete local file still fails history."""
